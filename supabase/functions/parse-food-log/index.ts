@@ -3,6 +3,9 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 import { getServiceClient, getUserFromRequest } from '../_shared/auth.ts';
 import { chatWithFallback } from '../_shared/llm.ts';
+import { enforceRateLimit } from '../_shared/rateLimit.ts';
+
+const MAX_DESCRIPTION_LENGTH = 1000;
 
 const FOOD_DB = `فول مدمس: 150 cal/100g
 طعمية (فلافل): 55 cal/piece
@@ -37,7 +40,16 @@ serve(async (req) => {
     if (typeof description !== 'string' || !description.trim()) {
       return jsonResponse({ error: 'description required' }, 400);
     }
+    if (description.length > MAX_DESCRIPTION_LENGTH) {
+      return jsonResponse(
+        { error: `description too long (max ${MAX_DESCRIPTION_LENGTH} characters)` },
+        400,
+      );
+    }
     const svc = getServiceClient();
+
+    const limited = await enforceRateLimit(svc, user.id, 'parse-food-log');
+    if (limited) return limited;
     const text = await chatWithFallback(
       [
         { role: 'system', content: SYSTEM },
@@ -53,22 +65,28 @@ serve(async (req) => {
       return jsonResponse({ error: 'AI returned invalid JSON' }, 502);
     }
 
+    const VALID_MEAL_TIMES = ['breakfast', 'lunch', 'dinner', 'snack'];
+    const calories = Math.max(0, Math.min(Number(parsed.calories) || 0, 5000));
+    const protein  = Math.max(0, Math.min(Number(parsed.protein)  || 0, 500));
+    const carbs    = Math.max(0, Math.min(Number(parsed.carbs)    || 0, 500));
+    const fat      = Math.max(0, Math.min(Number(parsed.fat)      || 0, 300));
+    const meal_time = VALID_MEAL_TIMES.includes(parsed.meal_time) ? parsed.meal_time : 'snack';
+    const meal_name = typeof parsed.meal_name === 'string' ? parsed.meal_name.slice(0, 200) : 'Unknown meal';
+
     await svc.from('food_logs').insert({
       user_id: user.id,
       meal_description: description,
-      meal_name: parsed.meal_name,
-      calories: parsed.calories,
-      protein: parsed.protein,
-      carbs: parsed.carbs,
-      fat: parsed.fat,
-      meal_time: parsed.meal_time,
+      meal_name,
+      calories,
+      protein,
+      carbs,
+      fat,
+      meal_time,
     });
 
-    return jsonResponse(parsed);
+    return jsonResponse({ meal_name, calories, protein, carbs, fat, meal_time });
   } catch (e) {
-    return jsonResponse(
-      { error: e instanceof Error ? e.message : String(e) },
-      500,
-    );
+    console.error('[parse-food-log]', e);
+    return jsonResponse({ error: 'An unexpected error occurred. Please try again.' }, 500);
   }
 });

@@ -3,6 +3,7 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 import { getServiceClient, getUserFromRequest } from '../_shared/auth.ts';
 import { chatWithFallback } from '../_shared/llm.ts';
+import { enforceRateLimit } from '../_shared/rateLimit.ts';
 
 const SYSTEM = `You generate 7-day Egyptian meal plans. CRITICAL: only Egyptian foods (فول، طعمية، كشري، فراخ مشوية، لحمة، سمك، ملوخية، أرز، خبز بلدي، بيض، جبنة بيضا، زبادي، سلطة بلدي، مكسرات، فاكهة موسمية). Never use imported/expensive foods like avocado, quinoa, salmon, granola, smoothie bowls, almond milk, chia seeds.
 
@@ -15,7 +16,7 @@ Output ONLY valid JSON in this exact shape:
       "day": "Sunday",
       "day_arabic": "الأحد",
       "meals": {
-        "breakfast": { "name_ar": "...", "name_en": "...", "calories": N, "protein": N, "carbs": N, "fat": N, "notes": "..." },
+        "breakfast": { "name_ar": "...", "name_en": "...", "calories": N, "protein": N, "carbs": N, "fat": N, "portion": "e.g. طبق متوسط (300g) or 2 بيضة مع 2 تست", "notes": "..." },
         "lunch": { ... },
         "dinner": { ... },
         "snack": { ... }
@@ -45,6 +46,9 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const checkinId: string | undefined = body?.checkinId;
     const svc = getServiceClient();
+
+    const limited = await enforceRateLimit(svc, user.id, 'generate-meal-plan');
+    if (limited) return limited;
 
     const [{ data: profile }, { data: memory }, { data: latestCheckin }] = await Promise.all([
       svc.from('profiles').select('*').eq('user_id', user.id).maybeSingle(),
@@ -116,9 +120,7 @@ Produce a varied, realistic Egyptian week. Each day's total_calories should land
 
     return jsonResponse({ plan, planId: inserted.id });
   } catch (e) {
-    return jsonResponse(
-      { error: e instanceof Error ? e.message : String(e) },
-      500,
-    );
+    console.error('[generate-meal-plan]', e);
+    return jsonResponse({ error: 'An unexpected error occurred. Please try again.' }, 500);
   }
 });

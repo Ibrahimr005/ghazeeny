@@ -8,12 +8,14 @@ import {
   View,
 } from 'react-native';
 import Slider from '@react-native-community/slider';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Input } from '@/components/Input';
 import { Screen } from '@/components/Screen';
-import { Colors } from '@/constants/colors';
+import { Colors, Radius, Spacing } from '@/constants/colors';
+import { MEDICAL_DISCLAIMER_SHORT } from '@/constants/legal';
 import {
   type ActivityLevel,
   calculateDailyCalories,
@@ -22,20 +24,22 @@ import {
 } from '@/utils/nutrition';
 import { useProfile } from '@/hooks/useProfile';
 
+type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
+
 const STEPS = 9;
 const HEALTH_OPTIONS = ['Diabetes', 'High BP', 'High Cholesterol', 'None'];
 
-const GOALS: { v: Goal; emoji: string; en: string; ar: string }[] = [
-  { v: 'lose', emoji: '🔥', en: 'Lose Weight', ar: 'خسارة وزن' },
-  { v: 'gain', emoji: '💪', en: 'Gain Muscle', ar: 'زيادة عضل' },
-  { v: 'maintain', emoji: '⚖️', en: 'Stay Healthy', ar: 'صحة عامة' },
+const GOALS: { v: Goal; icon: IoniconsName; en: string; ar: string }[] = [
+  { v: 'lose', icon: 'trending-down-outline', en: 'Lose Weight', ar: 'خسارة وزن' },
+  { v: 'gain', icon: 'barbell-outline', en: 'Gain Muscle', ar: 'زيادة عضل' },
+  { v: 'maintain', icon: 'heart-outline', en: 'Stay Healthy', ar: 'صحة عامة' },
 ];
 
-const ACTIVITIES: { v: ActivityLevel; emoji: string; label: string }[] = [
-  { v: 'sedentary', emoji: '🛋️', label: 'Not very active' },
-  { v: 'light', emoji: '🚶', label: 'Lightly active' },
-  { v: 'moderate', emoji: '🏃', label: 'Moderately active' },
-  { v: 'active', emoji: '🏋️', label: 'Very active' },
+const ACTIVITIES: { v: ActivityLevel; icon: IoniconsName; label: string }[] = [
+  { v: 'sedentary', icon: 'laptop-outline', label: 'Not very active' },
+  { v: 'light', icon: 'walk-outline', label: 'Lightly active' },
+  { v: 'moderate', icon: 'bicycle-outline', label: 'Moderately active' },
+  { v: 'active', icon: 'fitness-outline', label: 'Very active' },
 ];
 
 export default function Onboarding() {
@@ -57,46 +61,21 @@ export default function Onboarding() {
 
   const next = () => {
     setErr(null);
-    if (step === 1 && !name.trim()) {
-      setErr('Please enter your name');
-      return;
-    }
-    if (step === 2 && !gender) {
-      setErr('Please choose');
-      return;
-    }
-    if (step === 4 && !goal) {
-      setErr('Please choose a goal');
-      return;
-    }
-    if (step === 6 && !activity) {
-      setErr('Please choose your activity level');
-      return;
-    }
-    if (step === STEPS - 1) {
-      void finish();
-      return;
-    }
+    if (step === 1 && !name.trim()) { setErr('Please enter your name'); return; }
+    if (step === 2 && !gender) { setErr('Please choose'); return; }
+    if (step === 4 && !goal) { setErr('Please choose a goal'); return; }
+    if (step === 6 && !activity) { setErr('Please choose your activity level'); return; }
+    if (step === STEPS - 1) { void finish(); return; }
     setStep(step + 1);
   };
 
-  const back = () => {
-    setErr(null);
-    setStep(Math.max(0, step - 1));
-  };
+  const back = () => { setErr(null); setStep(Math.max(0, step - 1)); };
 
   const finish = async () => {
     if (!gender || !goal || !activity) return;
     setSubmitting(true);
     try {
-      const target = calculateDailyCalories({
-        weight,
-        height,
-        age,
-        gender,
-        activityLevel: activity,
-        goal,
-      });
+      const target = calculateDailyCalories({ weight, height, age, gender, activityLevel: activity, goal });
       const cleanedConditions = conditions.filter((c) => c !== 'None');
       await upsertProfile({
         name: name.trim(),
@@ -112,8 +91,7 @@ export default function Onboarding() {
       });
       router.replace('/(tabs)');
     } catch (e) {
-      const error = e as { message?: string };
-      setErr(error?.message ?? 'Could not save your profile');
+      setErr(e instanceof Error ? e.message : 'Could not save your profile');
     } finally {
       setSubmitting(false);
     }
@@ -121,14 +99,7 @@ export default function Onboarding() {
 
   const target =
     goal && gender && activity
-      ? calculateDailyCalories({
-          weight,
-          height,
-          age,
-          gender,
-          activityLevel: activity,
-          goal,
-        })
+      ? calculateDailyCalories({ weight, height, age, gender, activityLevel: activity, goal })
       : 0;
 
   return (
@@ -137,6 +108,7 @@ export default function Onboarding() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {/* Progress bar */}
         <View style={{ flexDirection: 'row', gap: 6, marginVertical: 16 }}>
           {Array.from({ length: STEPS }).map((_, i) => (
             <View
@@ -150,75 +122,66 @@ export default function Onboarding() {
             />
           ))}
         </View>
+
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 24 }}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Step 0 — Welcome */}
           {step === 0 && (
-            <View>
-              <Text style={{ fontSize: 56, marginBottom: 12 }}>👋</Text>
+            <View style={{ alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 88,
+                  height: 88,
+                  borderRadius: Radius.xl,
+                  backgroundColor: Colors.primary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: Spacing.xl,
+                }}
+              >
+                <Ionicons name="leaf" size={44} color="#FFFFFF" />
+              </View>
               <Text
                 style={{
-                  fontSize: 32,
+                  fontFamily: 'Cairo_700Bold',
+                  fontSize: 34,
                   fontWeight: '700',
                   color: Colors.ink,
-                  marginBottom: 12,
+                  textAlign: 'center',
+                  marginBottom: Spacing.md,
                 }}
               >
+                غذّيني
+              </Text>
+              <Text style={{ fontSize: 18, fontWeight: '600', color: Colors.ink, textAlign: 'center', marginBottom: Spacing.sm }}>
                 Meet Ghazeeny
               </Text>
-              <Text style={{ fontSize: 16, color: Colors.inkSecondary, marginBottom: 8 }}>
-                Your personal Egyptian nutritionist.
-              </Text>
-              <Text
-                style={{
-                  fontFamily: 'Cairo_400Regular',
-                  fontSize: 16,
-                  color: Colors.inkSecondary,
-                  textAlign: 'right',
-                  writingDirection: 'rtl',
-                }}
-              >
-                طبيبك التغذوي في جيبك
+              <Text style={{ fontSize: 16, color: Colors.inkSecondary, textAlign: 'center' }}>
+                Your personal Egyptian nutritionist
               </Text>
             </View>
           )}
+
+          {/* Step 1 — Name */}
           {step === 1 && (
             <View>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: '700',
-                  color: Colors.ink,
-                  marginBottom: 24,
-                }}
-              >
+              <Text style={{ fontSize: 28, fontWeight: '700', color: Colors.ink, marginBottom: 24 }}>
                 What's your name?
               </Text>
               <Input value={name} onChangeText={setName} placeholder="Your name" autoFocus />
             </View>
           )}
+
+          {/* Step 2 — Age + Gender */}
           {step === 2 && (
             <View>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: '700',
-                  color: Colors.ink,
-                  marginBottom: 24,
-                }}
-              >
+              <Text style={{ fontSize: 28, fontWeight: '700', color: Colors.ink, marginBottom: 24 }}>
                 Tell us about you
               </Text>
-              <Text
-                style={{
-                  fontSize: 14,
-                  color: Colors.inkSecondary,
-                  fontWeight: '600',
-                  marginBottom: 8,
-                }}
-              >
+              <Text style={{ fontSize: 14, color: Colors.inkSecondary, fontWeight: '600', marginBottom: 8 }}>
                 Age: {age}
               </Text>
               <Slider
@@ -231,14 +194,7 @@ export default function Onboarding() {
                 thumbTintColor={Colors.primary}
                 style={{ marginBottom: 24 }}
               />
-              <Text
-                style={{
-                  fontSize: 14,
-                  color: Colors.inkSecondary,
-                  fontWeight: '600',
-                  marginBottom: 12,
-                }}
-              >
+              <Text style={{ fontSize: 14, color: Colors.inkSecondary, fontWeight: '600', marginBottom: 12 }}>
                 Gender
               </Text>
               <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -251,16 +207,19 @@ export default function Onboarding() {
                     style={{
                       flex: 1,
                       paddingVertical: 24,
-                      borderRadius: 16,
+                      borderRadius: Radius.lg,
                       backgroundColor: gender === g ? Colors.primaryLight : Colors.surface,
                       borderWidth: 1,
                       borderColor: gender === g ? Colors.primary : Colors.line,
                       alignItems: 'center',
+                      gap: Spacing.sm,
                     }}
                   >
-                    <Text style={{ fontSize: 32, marginBottom: 4 }}>
-                      {g === 'male' ? '👨' : '👩'}
-                    </Text>
+                    <Ionicons
+                      name={g === 'male' ? 'man-outline' : 'woman-outline'}
+                      size={28}
+                      color={gender === g ? Colors.primary : Colors.inkSecondary}
+                    />
                     <Text
                       style={{
                         color: gender === g ? Colors.primaryDark : Colors.inkSecondary,
@@ -275,26 +234,14 @@ export default function Onboarding() {
               </View>
             </View>
           )}
+
+          {/* Step 3 — Height + Weight */}
           {step === 3 && (
             <View>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: '700',
-                  color: Colors.ink,
-                  marginBottom: 24,
-                }}
-              >
+              <Text style={{ fontSize: 28, fontWeight: '700', color: Colors.ink, marginBottom: 24 }}>
                 Body measurements
               </Text>
-              <Text
-                style={{
-                  fontSize: 14,
-                  color: Colors.inkSecondary,
-                  fontWeight: '600',
-                  marginBottom: 8,
-                }}
-              >
+              <Text style={{ fontSize: 14, color: Colors.inkSecondary, fontWeight: '600', marginBottom: 8 }}>
                 Height: {height} cm
               </Text>
               <Slider
@@ -307,14 +254,7 @@ export default function Onboarding() {
                 thumbTintColor={Colors.primary}
                 style={{ marginBottom: 24 }}
               />
-              <Text
-                style={{
-                  fontSize: 14,
-                  color: Colors.inkSecondary,
-                  fontWeight: '600',
-                  marginBottom: 8,
-                }}
-              >
+              <Text style={{ fontSize: 14, color: Colors.inkSecondary, fontWeight: '600', marginBottom: 8 }}>
                 Weight: {weight} kg
               </Text>
               <Slider
@@ -328,16 +268,11 @@ export default function Onboarding() {
               />
             </View>
           )}
+
+          {/* Step 4 — Goal */}
           {step === 4 && (
             <View>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: '700',
-                  color: Colors.ink,
-                  marginBottom: 24,
-                }}
-              >
+              <Text style={{ fontSize: 28, fontWeight: '700', color: Colors.ink, marginBottom: 24 }}>
                 What's your goal?
               </Text>
               {GOALS.map((g) => (
@@ -350,19 +285,33 @@ export default function Onboarding() {
                     marginBottom: 12,
                     paddingVertical: 20,
                     paddingHorizontal: 16,
-                    borderRadius: 16,
+                    borderRadius: Radius.lg,
                     backgroundColor: goal === g.v ? Colors.primaryLight : Colors.surface,
                     borderWidth: 1,
                     borderColor: goal === g.v ? Colors.primary : Colors.line,
                     flexDirection: 'row',
                     alignItems: 'center',
+                    gap: Spacing.md,
                   }}
                 >
-                  <Text style={{ fontSize: 28, marginRight: 16 }}>{g.emoji}</Text>
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: Radius.md,
+                      backgroundColor: goal === g.v ? Colors.primary : Colors.background,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons
+                      name={g.icon}
+                      size={22}
+                      color={goal === g.v ? '#FFFFFF' : Colors.inkSecondary}
+                    />
+                  </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: Colors.ink, fontWeight: '600', fontSize: 16 }}>
-                      {g.en}
-                    </Text>
+                    <Text style={{ color: Colors.ink, fontWeight: '600', fontSize: 16 }}>{g.en}</Text>
                     <Text
                       style={{
                         fontFamily: 'Cairo_400Regular',
@@ -375,30 +324,21 @@ export default function Onboarding() {
                       {g.ar}
                     </Text>
                   </View>
+                  {goal === g.v && (
+                    <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />
+                  )}
                 </Pressable>
               ))}
             </View>
           )}
+
+          {/* Step 5 — Target weight */}
           {step === 5 && (
             <View>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: '700',
-                  color: Colors.ink,
-                  marginBottom: 24,
-                }}
-              >
+              <Text style={{ fontSize: 28, fontWeight: '700', color: Colors.ink, marginBottom: 24 }}>
                 Target weight
               </Text>
-              <Text
-                style={{
-                  fontSize: 14,
-                  color: Colors.inkSecondary,
-                  fontWeight: '600',
-                  marginBottom: 8,
-                }}
-              >
+              <Text style={{ fontSize: 14, color: Colors.inkSecondary, fontWeight: '600', marginBottom: 8 }}>
                 {targetWeight} kg ({targetWeight > weight ? '+' : ''}
                 {(targetWeight - weight).toFixed(1)} kg)
               </Text>
@@ -413,16 +353,11 @@ export default function Onboarding() {
               />
             </View>
           )}
+
+          {/* Step 6 — Activity */}
           {step === 6 && (
             <View>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: '700',
-                  color: Colors.ink,
-                  marginBottom: 24,
-                }}
-              >
+              <Text style={{ fontSize: 28, fontWeight: '700', color: Colors.ink, marginBottom: 24 }}>
                 Activity level
               </Text>
               {ACTIVITIES.map((a) => (
@@ -435,42 +370,49 @@ export default function Onboarding() {
                     marginBottom: 12,
                     paddingVertical: 16,
                     paddingHorizontal: 16,
-                    borderRadius: 16,
+                    borderRadius: Radius.lg,
                     backgroundColor: activity === a.v ? Colors.primaryLight : Colors.surface,
                     borderWidth: 1,
                     borderColor: activity === a.v ? Colors.primary : Colors.line,
                     flexDirection: 'row',
                     alignItems: 'center',
+                    gap: Spacing.md,
                   }}
                 >
-                  <Text style={{ fontSize: 24, marginRight: 12 }}>{a.emoji}</Text>
-                  <Text style={{ color: Colors.ink, fontWeight: '600', fontSize: 15 }}>
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: Radius.sm,
+                      backgroundColor: activity === a.v ? Colors.primary : Colors.background,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons
+                      name={a.icon}
+                      size={20}
+                      color={activity === a.v ? '#FFFFFF' : Colors.inkSecondary}
+                    />
+                  </View>
+                  <Text style={{ color: Colors.ink, fontWeight: '600', fontSize: 15, flex: 1 }}>
                     {a.label}
                   </Text>
+                  {activity === a.v && (
+                    <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />
+                  )}
                 </Pressable>
               ))}
             </View>
           )}
+
+          {/* Step 7 — Health + Food */}
           {step === 7 && (
             <View>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: '700',
-                  color: Colors.ink,
-                  marginBottom: 16,
-                }}
-              >
+              <Text style={{ fontSize: 28, fontWeight: '700', color: Colors.ink, marginBottom: 16 }}>
                 Health & food
               </Text>
-              <Text
-                style={{
-                  fontSize: 14,
-                  color: Colors.inkSecondary,
-                  fontWeight: '600',
-                  marginBottom: 12,
-                }}
-              >
+              <Text style={{ fontSize: 14, color: Colors.inkSecondary, fontWeight: '600', marginBottom: 12 }}>
                 Any health conditions?
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
@@ -498,9 +440,23 @@ export default function Onboarding() {
               />
             </View>
           )}
+
+          {/* Step 8 — Summary */}
           {step === 8 && (
             <View style={{ alignItems: 'center' }}>
-              <Text style={{ fontSize: 64, marginBottom: 8 }}>🎉</Text>
+              <View
+                style={{
+                  width: 80,
+                  height: 80,
+                  borderRadius: Radius.xl,
+                  backgroundColor: Colors.primaryLight,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: Spacing.base,
+                }}
+              >
+                <Ionicons name="checkmark-circle" size={48} color={Colors.primary} />
+              </View>
               <Text
                 style={{
                   fontSize: 28,
@@ -512,39 +468,55 @@ export default function Onboarding() {
               >
                 You're all set!
               </Text>
-              <Text
-                style={{
-                  fontSize: 16,
-                  color: Colors.inkSecondary,
-                  textAlign: 'center',
-                  marginBottom: 24,
-                }}
-              >
+              <Text style={{ fontSize: 16, color: Colors.inkSecondary, textAlign: 'center', marginBottom: 24 }}>
                 Your daily target
               </Text>
               <View
                 style={{
-                  backgroundColor: Colors.primaryLight,
-                  borderRadius: 16,
-                  padding: 24,
+                  backgroundColor: Colors.primary,
+                  borderRadius: Radius.xl,
+                  padding: 28,
                   alignItems: 'center',
+                  marginBottom: 24,
                 }}
               >
-                <Text
-                  style={{ fontSize: 48, fontWeight: '700', color: Colors.primaryDark }}
-                >
-                  {target}
+                <Text style={{ fontSize: 52, fontWeight: '700', color: '#FFFFFF' }}>{target}</Text>
+                <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.8)', marginTop: 4 }}>
+                  kcal / day
                 </Text>
-                <Text style={{ fontSize: 14, color: Colors.primaryDark }}>kcal / day</Text>
               </View>
+              <Text
+                style={{
+                  fontSize: 11,
+                  lineHeight: 16,
+                  color: Colors.inkTertiary,
+                  textAlign: 'center',
+                }}
+              >
+                {MEDICAL_DISCLAIMER_SHORT}
+              </Text>
             </View>
           )}
+
           {err ? (
-            <Text style={{ color: Colors.danger, marginTop: 12, textAlign: 'center' }}>
-              {err}
-            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: Spacing.sm,
+                marginTop: 12,
+                backgroundColor: '#FEF2F2',
+                borderRadius: Radius.sm,
+                padding: Spacing.sm,
+              }}
+            >
+              <Ionicons name="alert-circle-outline" size={16} color={Colors.danger} />
+              <Text style={{ color: Colors.danger, flex: 1 }}>{err}</Text>
+            </View>
           ) : null}
         </ScrollView>
+
+        {/* Navigation */}
         <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 12 }}>
           {step > 0 && (
             <Pressable

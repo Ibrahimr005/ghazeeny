@@ -20,8 +20,7 @@ export function useProfile() {
       .select('*')
       .eq('user_id', user.id)
       .maybeSingle();
-    if (error) console.error('[useProfile] fetch:', error.message);
-    setProfile((data as Profile | null) ?? null);
+    setProfile(error ? null : ((data as Profile | null) ?? null));
     setLoading(false);
   }, [user]);
 

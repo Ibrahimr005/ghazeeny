@@ -3,6 +3,7 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 import { getServiceClient, getUserFromRequest } from '../_shared/auth.ts';
 import { chatWithFallback } from '../_shared/llm.ts';
+import { enforceRateLimit } from '../_shared/rateLimit.ts';
 
 const SYSTEM = `Suggest a single replacement Egyptian meal. Output ONLY valid JSON: { "name_ar": "...", "name_en": "...", "calories": N, "protein": N, "carbs": N, "fat": N, "notes": "..." }. Keep calories within ±15% of the original. Use only Egyptian foods. Notes in Arabic.`;
 
@@ -16,7 +17,13 @@ serve(async (req) => {
     if (!planId || !day || !mealTime) {
       return jsonResponse({ error: 'planId, day, mealTime required' }, 400);
     }
+    if (!MEAL_TIMES.includes(mealTime as typeof MEAL_TIMES[number])) {
+      return jsonResponse({ error: 'invalid mealTime' }, 400);
+    }
     const svc = getServiceClient();
+
+    const limited = await enforceRateLimit(svc, user.id, 'swap-meal');
+    if (limited) return limited;
 
     const { data: plan } = await svc
       .from('meal_plans')
@@ -66,9 +73,7 @@ serve(async (req) => {
 
     return jsonResponse({ plan: updated });
   } catch (e) {
-    return jsonResponse(
-      { error: e instanceof Error ? e.message : String(e) },
-      500,
-    );
+    console.error('[swap-meal]', e);
+    return jsonResponse({ error: 'An unexpected error occurred. Please try again.' }, 500);
   }
 });

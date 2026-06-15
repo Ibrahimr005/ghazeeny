@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { FadeIn } from '@/components/FadeIn';
 import { MealPlanDay } from '@/components/MealPlanDay';
+import { PaywallModal } from '@/components/PaywallModal';
 import { Screen } from '@/components/Screen';
 import { Colors } from '@/constants/colors';
 import { useMealPlan } from '@/hooks/useMealPlan';
+import { useSubscription } from '@/hooks/useSubscription';
 import { swapMeal } from '@/services/api';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -19,6 +22,8 @@ export default function Plan() {
   const [activeDay, setActiveDay] = useState(new Date().getDay());
   const [showPast, setShowPast] = useState(false);
   const [swapping, setSwapping] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const { isPro } = useSubscription();
 
   const dayName = DAYS[activeDay];
   const day = plan?.plan_json.days.find((d) => d.day === dayName);
@@ -29,8 +34,8 @@ export default function Plan() {
     try {
       await swapMeal(plan.id, dayName, mealTime);
       await refresh();
-    } catch {
-      // swap failed — user can retry
+    } catch (e) {
+      Alert.alert('Swap failed', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setSwapping(false);
     }
@@ -41,8 +46,21 @@ export default function Plan() {
     void generate();
   };
 
+  const handleGenerateWithGate = () => {
+    if (!isPro && pastPlans.length >= 4) {
+      setShowPaywall(true);
+      return;
+    }
+    handleGenerate();
+  };
+
   return (
     <Screen>
+      <PaywallModal
+        visible={showPaywall}
+        onClose={() => setShowPaywall(false)}
+        feature="Unlimited meal plans"
+      />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 }}
@@ -62,17 +80,25 @@ export default function Plan() {
           >
             <Text style={{ fontSize: 28, fontWeight: '700', color: Colors.ink }}>Your Week</Text>
             <Pressable
-              onPress={handleGenerate}
+              onPress={handleGenerateWithGate}
               accessibilityRole="button"
               style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
                 paddingHorizontal: 12,
                 paddingVertical: 8,
                 borderRadius: 12,
                 backgroundColor: Colors.primaryLight,
               }}
             >
+              <Ionicons
+                name={generating ? 'reload-outline' : 'add-circle-outline'}
+                size={16}
+                color={Colors.primaryDark}
+              />
               <Text style={{ color: Colors.primaryDark, fontWeight: '600', fontSize: 13 }}>
-                {generating ? 'Generating…' : '✨ New Plan'}
+                {generating ? 'Generating…' : 'New Plan'}
               </Text>
             </Pressable>
           </View>
@@ -118,11 +144,11 @@ export default function Plan() {
           ) : (
             <Card>
               <EmptyState
-                emoji="🗓️"
+                iconName="calendar-outline"
                 title="No plan yet"
                 subtitle="Generate your first 7-day Egyptian meal plan."
               />
-              <Button title="Generate plan" onPress={handleGenerate} loading={generating} />
+              <Button title="Generate plan" onPress={handleGenerateWithGate} loading={generating} />
             </Card>
           )}
 

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { ChatBubble } from '@/components/ChatBubble';
 import { FadeIn } from '@/components/FadeIn';
@@ -21,10 +22,10 @@ import { useProfile } from '@/hooks/useProfile';
 import type { ChatMessage } from '@/services/types';
 
 const QUICK_ACTIONS: { label: string; text: string }[] = [
-  { label: 'Log a meal 🍽️', text: 'I want to log a meal' },
-  { label: 'How am I doing? 📊', text: 'How am I doing this week?' },
-  { label: 'Swap a meal 🔄', text: 'Can I swap one of my meals?' },
-  { label: 'I need motivation 💪', text: 'I need motivation' },
+  { label: 'Log a meal', text: 'I want to log a meal' },
+  { label: 'How am I doing?', text: 'How am I doing this week?' },
+  { label: 'Swap a meal', text: 'Can I swap one of my meals?' },
+  { label: 'I need motivation', text: 'I need motivation' },
 ];
 
 export default function Chat() {
@@ -41,7 +42,8 @@ export default function Chat() {
   }, [params.prefill]);
 
   useEffect(() => {
-    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    const id = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    return () => clearTimeout(id);
   }, [messages.length, sending]);
 
   const onSend = () => {
@@ -75,7 +77,7 @@ export default function Chat() {
               justifyContent: 'center',
             }}
           >
-            <Text style={{ fontSize: 20 }}>🥗</Text>
+            <Ionicons name="leaf" size={20} color={Colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>

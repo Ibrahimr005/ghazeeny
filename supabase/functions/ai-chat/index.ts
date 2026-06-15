@@ -3,6 +3,9 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 import { getServiceClient, getUserFromRequest } from '../_shared/auth.ts';
 import { chatWithFallback, type ChatMsg } from '../_shared/llm.ts';
+import { enforceRateLimit } from '../_shared/rateLimit.ts';
+
+const MAX_MESSAGE_LENGTH = 2000;
 
 function buildSystemPrompt(ctx: {
   profile: any;
@@ -84,7 +87,16 @@ serve(async (req) => {
     if (typeof message !== 'string' || !message.trim()) {
       return jsonResponse({ error: 'message required' }, 400);
     }
+    if (message.length > MAX_MESSAGE_LENGTH) {
+      return jsonResponse(
+        { error: `message too long (max ${MAX_MESSAGE_LENGTH} characters)` },
+        400,
+      );
+    }
     const svc = getServiceClient();
+
+    const limited = await enforceRateLimit(svc, user.id, 'ai-chat');
+    if (limited) return limited;
 
     const [
       { data: profile },
@@ -175,9 +187,7 @@ serve(async (req) => {
 
     return jsonResponse({ reply });
   } catch (e) {
-    return jsonResponse(
-      { error: e instanceof Error ? e.message : String(e) },
-      500,
-    );
+    console.error('[ai-chat]', e);
+    return jsonResponse({ error: 'An unexpected error occurred. Please try again.' }, 500);
   }
 });

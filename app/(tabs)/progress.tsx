@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { CheckInSheet } from '@/components/CheckInSheet';
@@ -35,16 +36,20 @@ export default function Progress() {
     arms_cm?: number;
     notes?: string;
   }) => {
-    const checkin = await submit(data);
     try {
-      const summary = `My new check-in: weight ${data.weight_kg}kg${data.waist_cm ? ', waist ' + data.waist_cm + 'cm' : ''}. ${data.notes ?? 'How am I doing?'}`;
-      const { reply } = await aiChat(summary);
-      await supabase.from('weekly_checkins').update({ ai_reaction: reply }).eq('id', checkin.id);
-      await refresh();
-    } catch {
-      // AI reaction is non-critical — continue silently
+      const checkin = await submit(data);
+      try {
+        const summary = `My new check-in: weight ${data.weight_kg}kg${data.waist_cm ? ', waist ' + data.waist_cm + 'cm' : ''}. ${data.notes ?? 'How am I doing?'}`;
+        const { reply } = await aiChat(summary);
+        await supabase.from('weekly_checkins').update({ ai_reaction: reply }).eq('id', checkin.id);
+        await refresh();
+      } catch {
+        // AI reaction is non-critical — continue silently
+      }
+      void generate(checkin.id);
+    } catch (e) {
+      Alert.alert('Check-in failed', e instanceof Error ? e.message : 'Please try again.');
     }
-    void generate(checkin.id);
   };
 
   const startWeight = profile?.weight_kg ?? checkins[0]?.weight_kg ?? 0;
@@ -84,7 +89,7 @@ export default function Progress() {
             <Text style={{ fontSize: 16, fontWeight: '700', color: Colors.ink, marginBottom: 12 }}>
               Log this week
             </Text>
-            <Button title="📏 Start Check-in" onPress={openSheet} />
+            <Button title="Start Check-in" onPress={openSheet} />
           </Card>
 
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
@@ -171,7 +176,7 @@ export default function Progress() {
           {checkins.length === 0 ? (
             <Card>
               <EmptyState
-                emoji="📊"
+                iconName="bar-chart-outline"
                 title="No check-ins yet"
                 subtitle="Log your first weekly check-in to see your journey."
               />
