@@ -79,6 +79,11 @@ export function MealCard({ meal, mealTime, eaten, onToggleEaten, onSwap, onPress
       <Text style={{ fontSize: 13, color: Colors.inkTertiary, marginTop: 2 }}>
         {meal.name_en}
       </Text>
+      {meal.portion ? (
+        <Text style={{ fontSize: 12, color: Colors.inkSecondary, marginTop: 4, fontWeight: '500' }}>
+          🥄 {meal.portion}
+        </Text>
+      ) : null}
       {meal.notes ? (
         <Text
           style={{

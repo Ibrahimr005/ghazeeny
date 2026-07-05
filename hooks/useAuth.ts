@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import * as Linking from 'expo-linking';
 import { supabase } from '@/services/supabase';
 import type { Session } from '@supabase/supabase-js';
 
@@ -32,3 +33,14 @@ export const signUp = (email: string, password: string) =>
   supabase.auth.signUp({ email, password });
 
 export const signOut = () => supabase.auth.signOut();
+
+// Sends a password-reset email. The link opens the app via the `ghazeeny://`
+// deep link, which establishes a recovery session handled in the root layout.
+export const resetPassword = (email: string) =>
+  supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: Linking.createURL('/reset-password'),
+  });
+
+// Sets a new password for the currently authenticated (recovery) session.
+export const updatePassword = (password: string) =>
+  supabase.auth.updateUser({ password });

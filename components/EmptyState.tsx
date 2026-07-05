@@ -1,12 +1,33 @@
 import { Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/colors';
 
-type Props = { title: string; subtitle?: string; emoji?: string };
+type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
-export function EmptyState({ title, subtitle, emoji }: Props) {
+type Props = {
+  title: string;
+  subtitle?: string;
+  iconName?: IoniconsName;
+};
+
+export function EmptyState({ title, subtitle, iconName }: Props) {
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-      {emoji ? <Text style={{ fontSize: 48, marginBottom: 12 }}>{emoji}</Text> : null}
+      {iconName ? (
+        <View
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: 32,
+            backgroundColor: Colors.primaryLight,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 16,
+          }}
+        >
+          <Ionicons name={iconName} size={32} color={Colors.primary} />
+        </View>
+      ) : null}
       <Text
         style={{
           color: Colors.ink,
@@ -19,7 +40,7 @@ export function EmptyState({ title, subtitle, emoji }: Props) {
         {title}
       </Text>
       {subtitle ? (
-        <Text style={{ color: Colors.inkSecondary, fontSize: 14, textAlign: 'center' }}>
+        <Text style={{ color: Colors.inkSecondary, fontSize: 14, textAlign: 'center', lineHeight: 20 }}>
           {subtitle}
         </Text>
       ) : null}

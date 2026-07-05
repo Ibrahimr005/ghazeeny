@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter, type Href } from 'expo-router';
 import { Button } from '@/components/Button';
 import { CalorieRing } from '@/components/CalorieRing';
 import { Card } from '@/components/Card';
@@ -25,8 +26,10 @@ function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function emojiForGreeting(g: string) {
-  return g === 'sun' ? '☀️' : g === 'cloud' ? '⛅' : '🌙';
+type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
+
+function iconForGreeting(g: string): IoniconsName {
+  return g === 'sun' ? 'sunny-outline' : g === 'cloud' ? 'partly-sunny-outline' : 'moon-outline';
 }
 
 function HomeSkeleton() {
@@ -130,9 +133,12 @@ export default function Home() {
         ) : (
           <FadeIn>
             <View style={{ paddingTop: 12, marginBottom: 24 }}>
-              <Text style={{ fontSize: 26, fontWeight: '700', color: Colors.ink }}>
-                {greeting.en}, {profile?.name ?? 'friend'} {emojiForGreeting(greeting.emoji)}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={{ fontSize: 26, fontWeight: '700', color: Colors.ink }}>
+                  {greeting.en}, {profile?.name ?? 'friend'}
+                </Text>
+                <Ionicons name={iconForGreeting(greeting.emoji)} size={22} color={Colors.primary} />
+              </View>
               <Text
                 style={{
                   fontFamily: 'Cairo_400Regular',
@@ -149,9 +155,12 @@ export default function Home() {
 
             {showCheckinBanner && (
               <Card style={{ borderColor: Colors.primary, borderWidth: 2, marginBottom: 16 }}>
-                <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.ink, marginBottom: 4 }}>
-                  📏 Time for your weekly check-in!
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <Ionicons name="fitness-outline" size={18} color={Colors.primary} />
+                  <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.ink }}>
+                    Time for your weekly check-in!
+                  </Text>
+                </View>
                 <Text style={{ color: Colors.inkSecondary, marginBottom: 12 }}>
                   Update your measurements to get a new plan.
                 </Text>
@@ -168,6 +177,33 @@ export default function Home() {
               <MacroBar label="C" current={consumedMacros.c} target={macros.carbs} color={Colors.macroCarbs} />
               <MacroBar label="F" current={consumedMacros.f} target={macros.fat} color={Colors.macroFat} />
             </View>
+
+            {/* One tap from Home → active workout session (≤2-tap rule). */}
+            <Card onPress={() => router.push('/workout/session' as Href)} style={{ marginBottom: 24 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: Colors.primaryLight,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="barbell-outline" size={24} color={Colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: Colors.ink }}>
+                    Start Today's Workout
+                  </Text>
+                  <Text style={{ fontSize: 13, color: Colors.inkSecondary, marginTop: 2 }}>
+                    Log sets in two taps · track your PRs
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={Colors.inkTertiary} />
+              </View>
+            </Card>
 
             <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.ink, marginBottom: 12 }}>
               Today's Plan

@@ -3,6 +3,8 @@ export type Goal = 'lose' | 'gain' | 'maintain';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active';
 export type MealTime = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
+export type SubscriptionTier = 'free' | 'pro';
+
 export type Profile = {
   id: string;
   user_id: string;
@@ -16,6 +18,7 @@ export type Profile = {
   activity_level: ActivityLevel;
   health_conditions: string[];
   daily_calorie_target: number;
+  subscription_tier: SubscriptionTier;
   created_at: string;
 };
 
@@ -39,6 +42,7 @@ export type Meal = {
   protein: number;
   carbs: number;
   fat: number;
+  portion?: string;
   notes?: string;
 };
 

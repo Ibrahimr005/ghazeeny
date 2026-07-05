@@ -1,0 +1,12 @@
+superpowers:test-driven-development
+superpowers:systematic-debugging
+superpowers:verification-before-completion
+everything-claude-code:database-migrations
+everything-claude-code:postgres-patterns
+everything-claude-code:backend-patterns
+everything-claude-code:frontend-patterns
+everything-claude-code:e2e-testing
+everything-claude-code:tdd-workflow
+everything-claude-code:api-design
+graphify
+ui-ux-pro-max

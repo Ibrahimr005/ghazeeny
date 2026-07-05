@@ -16,6 +16,8 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useProfile } from '@/hooks/useProfile';
+import { useDeepLinkAuth } from '@/hooks/useDeepLinkAuth';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Colors } from '@/constants/colors';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -24,6 +26,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const { session, loading: authLoading } = useAuth();
   const { profile, loading: profileLoading } = useProfile();
   useNotifications();
+  useDeepLinkAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -32,6 +35,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const top = segments[0];
     const inAuth = top === '(auth)';
     const inOnboarding = top === 'onboarding';
+    // Routes reachable regardless of auth/profile state: legal docs (viewable
+    // when signed out) and the password-recovery screen (a recovery session is
+    // active but must not be bounced into the tabs/onboarding flow).
+    const inLegal = top === 'legal';
+    const inReset = top === 'reset-password';
+    if (inLegal || inReset) return;
 
     if (!session && !inAuth) {
       router.replace('/(auth)/login');
@@ -84,22 +93,27 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <StatusBar style="dark" />
-        <AuthGate>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: Colors.background },
-            }}
-          >
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="onboarding" />
-            <Stack.Screen name="(tabs)" />
-          </Stack>
-        </AuthGate>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ErrorBoundary>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <StatusBar style="dark" />
+          <AuthGate>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: Colors.background },
+              }}
+            >
+              <Stack.Screen name="(auth)" />
+              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="workout" />
+              <Stack.Screen name="reset-password" />
+              <Stack.Screen name="legal" />
+            </Stack>
+          </AuthGate>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }

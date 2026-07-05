@@ -1,10 +1,8 @@
 import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/colors';
 
-function tabIcon(emoji: string) {
-  return ({ size }: { size: number }) => <Text style={{ fontSize: size }}>{emoji}</Text>;
-}
+type IconProps = { color: string; size: number };
 
 export default function TabsLayout() {
   return (
@@ -23,11 +21,51 @@ export default function TabsLayout() {
         headerShown: false,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('🏠') }} />
-      <Tabs.Screen name="plan" options={{ title: 'My Plan', tabBarIcon: tabIcon('🗓️') }} />
-      <Tabs.Screen name="progress" options={{ title: 'Progress', tabBarIcon: tabIcon('📊') }} />
-      <Tabs.Screen name="chat" options={{ title: 'Chat', tabBarIcon: tabIcon('💬') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Me', tabBarIcon: tabIcon('👤') }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color, size }: IconProps) => (
+            <Ionicons name="home-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="plan"
+        options={{
+          title: 'My Plan',
+          tabBarIcon: ({ color, size }: IconProps) => (
+            <Ionicons name="calendar-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="progress"
+        options={{
+          title: 'Progress',
+          tabBarIcon: ({ color, size }: IconProps) => (
+            <Ionicons name="bar-chart-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          title: 'Chat',
+          tabBarIcon: ({ color, size }: IconProps) => (
+            <Ionicons name="chatbubble-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Me',
+          tabBarIcon: ({ color, size }: IconProps) => (
+            <Ionicons name="person-outline" size={size} color={color} />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

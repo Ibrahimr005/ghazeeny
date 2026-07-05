@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { Screen } from '@/components/Screen';
@@ -8,6 +9,7 @@ import { resetPassword } from '@/hooks/useAuth';
 import { Colors } from '@/constants/colors';
 
 export default function ForgotPassword() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -31,13 +33,13 @@ export default function ForgotPassword() {
   };
 
   return (
-    <Screen edges={['top', 'bottom']}>
+    <Screen edges={['top']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
-          contentContainerStyle={{ flexGrow: 1, paddingTop: 72, paddingBottom: 48 }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 72, paddingBottom: Math.max(insets.bottom, 24) }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >

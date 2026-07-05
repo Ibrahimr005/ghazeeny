@@ -8,9 +8,15 @@ async function callEdgeFunction<T>(name: string, body: object): Promise<T> {
   return data;
 }
 
-export type AiChatResponse = { reply: string };
+export type AiChatResponse = { reply: string; sessionId: string };
 export const aiChat = (message: string) =>
   callEdgeFunction<AiChatResponse>('ai-chat', { message });
+
+export type StartSessionResponse = { sessionId: string };
+// Ends the current "visit" (Ghazeeny summarises it into long-term memory) and
+// opens a fresh one. Ghazeeny still remembers the user across visits.
+export const startSession = () =>
+  callEdgeFunction<StartSessionResponse>('start-session', {});
 
 export type GenerateMealPlanResponse = { plan: MealPlanJson; planId: string };
 export const generateMealPlan = (checkinId?: string) =>
@@ -35,3 +41,7 @@ export type ParseFoodLogResponse = {
 };
 export const parseFoodLog = (description: string) =>
   callEdgeFunction<ParseFoodLogResponse>('parse-food-log', { description });
+
+export type DeleteAccountResponse = { success: boolean };
+export const deleteAccount = () =>
+  callEdgeFunction<DeleteAccountResponse>('delete-account', {});

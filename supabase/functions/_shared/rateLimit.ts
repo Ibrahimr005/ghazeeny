@@ -11,6 +11,7 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   'generate-meal-plan': { max: 6, windowSeconds: 60 * 60 },
   'parse-food-log': { max: 60, windowSeconds: 60 * 60 },
   'swap-meal': { max: 25, windowSeconds: 60 * 60 },
+  'start-session': { max: 20, windowSeconds: 60 * 60 },
 };
 
 /**

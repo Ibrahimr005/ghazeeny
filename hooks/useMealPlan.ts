@@ -3,6 +3,14 @@ import { supabase } from '@/services/supabase';
 import type { MealPlan } from '@/services/types';
 import { useAuth } from './useAuth';
 import { generateMealPlan as callGenerate } from '@/services/api';
+import { recomputeDayTotals } from '@/utils/mealPlan';
+
+// Defensive: ensure each day's total always equals the sum of its meals, even
+// for plans saved before totals were normalised server-side.
+function normalize(row: MealPlan | null): MealPlan | null {
+  if (!row?.plan_json?.days) return row;
+  return { ...row, plan_json: recomputeDayTotals(row.plan_json) };
+}
 
 export function useMealPlan() {
   const { user } = useAuth();
@@ -25,7 +33,7 @@ export function useMealPlan() {
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
-    setPlan(current as MealPlan | null);
+    setPlan(normalize(current as MealPlan | null));
     const { data: past } = await supabase
       .from('meal_plans')
       .select('*')

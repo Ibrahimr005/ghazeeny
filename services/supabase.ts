@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { secureStorage } from './secureStorage';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -11,7 +11,9 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 
 export const supabase = createClient(SUPABASE_URL ?? '', SUPABASE_ANON_KEY ?? '', {
   auth: {
-    storage: AsyncStorage as unknown as Storage,
+    // Tokens are encrypted at rest (key in device Keychain/Keystore). See
+    // services/secureStorage.ts.
+    storage: secureStorage as unknown as Storage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

@@ -5,9 +5,25 @@ import { getServiceClient, getUserFromRequest } from '../_shared/auth.ts';
 import { chatWithFallback } from '../_shared/llm.ts';
 import { enforceRateLimit } from '../_shared/rateLimit.ts';
 
-const SYSTEM = `Suggest a single replacement Egyptian meal. Output ONLY valid JSON: { "name_ar": "...", "name_en": "...", "calories": N, "protein": N, "carbs": N, "fat": N, "notes": "..." }. Keep calories within ±15% of the original. Use only Egyptian foods. Notes in Arabic.`;
+const SYSTEM = `You suggest ONE replacement Egyptian meal. Output ONLY valid JSON: { "name_ar": "...", "name_en": "...", "calories": N, "protein": N, "carbs": N, "fat": N, "portion": "...", "notes": "..." }.
+RULES:
+- Keep calories within ±15% of the original meal.
+- Use only common, affordable Egyptian foods. No imported/odd foods and no weird combos.
+- Make it a REAL balanced plate (protein + carb + vegetables), never a single lonely ingredient.
+- "portion" MUST list concrete grams or counts, e.g. "صدر فراخ مشوي 150g + أرز أبيض 150g + سلطة بلدي". A bare "طبق متوسط" is NOT acceptable.
+- Notes short and practical in Arabic.`;
 
 const MEAL_TIMES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+const VALID_DAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+const MAX_REASON_LENGTH = 300;
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -19,6 +35,12 @@ serve(async (req) => {
     }
     if (!MEAL_TIMES.includes(mealTime as typeof MEAL_TIMES[number])) {
       return jsonResponse({ error: 'invalid mealTime' }, 400);
+    }
+    if (!VALID_DAYS.includes(day as typeof VALID_DAYS[number])) {
+      return jsonResponse({ error: 'invalid day' }, 400);
+    }
+    if (reason != null && (typeof reason !== 'string' || reason.length > MAX_REASON_LENGTH)) {
+      return jsonResponse({ error: 'invalid reason' }, 400);
     }
     const svc = getServiceClient();
 

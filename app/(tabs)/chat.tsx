@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -31,7 +32,7 @@ const QUICK_ACTIONS: { label: string; text: string }[] = [
 export default function Chat() {
   const params = useLocalSearchParams<{ prefill?: string }>();
   const { profile } = useProfile();
-  const { messages, sending, send } = useChat();
+  const { messages, sending, send, startNewVisit, startingVisit } = useChat();
   const [input, setInput] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
@@ -54,9 +55,29 @@ export default function Chat() {
     void send(t);
   };
 
+  const onNewVisit = () => {
+    if (startingVisit) return;
+    Alert.alert(
+      'Start a new visit?',
+      'Ghazeeny will start a fresh chat but still remembers everything about you — your goals, your foods, and your past visits.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Start',
+          onPress: () => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            void startNewVisit();
+          },
+        },
+      ],
+    );
+  };
+
+  // Warm continuation — Ghazeeny already knows the user, so it never
+  // re-introduces itself.
   const greeting = profile
-    ? `أهلاً يا ${profile.name}! 👋 أنا غذّيني، طبيبك التغذوي الشخصي. تقدر تسألني عن أي حاجة — أكل، ريجيم، وصفات، أو حتى لو محتاج تشجيع! 💪`
-    : 'أهلاً! أنا غذّيني — طبيبك التغذوي الشخصي.';
+    ? `أهلاً يا ${profile.name}! 👋 إزيك النهاردة؟ نتكلم في إيه — أكلك، وزنك، وللا محتاج تشجيع؟ 💪`
+    : 'أهلاً! 👋 إزيك النهاردة؟';
 
   const data: ChatMessage[] =
     messages.length === 0
@@ -94,12 +115,29 @@ export default function Chat() {
             </View>
             <Text style={{ fontSize: 13, color: Colors.inkSecondary }}>Your nutritionist</Text>
           </View>
+          <Pressable
+            onPress={onNewVisit}
+            disabled={startingVisit}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Start a new visit"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: startingVisit ? 0.5 : 1,
+            }}
+          >
+            <Ionicons name="create-outline" size={22} color={Colors.inkSecondary} />
+          </Pressable>
         </View>
       </FadeIn>
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={80}
       >
         <FlatList

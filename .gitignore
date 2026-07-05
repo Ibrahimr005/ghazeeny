@@ -21,4 +21,18 @@ android/
 .env.local
 .env.*.local
 expo-env.d.ts
+
+# Scaffolding / generated / local-tooling artifacts (never commit)
 .scaffold.py
+.phase*.py
+STATUS_REPORT.md
+graphify-out/
+supabase/.temp/
+.claude/
+
+# Loop QA outputs + raw scrape intermediates (regenerable; keep egyptian_foods_clean.json)
+egyptian_foods_raw.json
+meal_coherence_report.json
+macro_deviation_report.json
+meal_prompt_test_results.json
+scrape_errors.log

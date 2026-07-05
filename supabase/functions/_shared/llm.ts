@@ -8,7 +8,12 @@ export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string }
 
 export async function callGroq(
   messages: ChatMsg[],
-  opts: { model?: string; jsonMode?: boolean; maxTokens?: number } = {},
+  opts: {
+    model?: string;
+    jsonMode?: boolean;
+    maxTokens?: number;
+    temperature?: number;
+  } = {},
 ): Promise<string> {
   const key = Deno.env.get('GROQ_API_KEY');
   if (!key) throw new Error('GROQ_API_KEY not set');
@@ -22,6 +27,7 @@ export async function callGroq(
       model: opts.model ?? 'llama-3.3-70b-versatile',
       messages,
       max_tokens: opts.maxTokens ?? 1024,
+      ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
       ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
     }),
   });
@@ -65,34 +71,59 @@ export async function callClaude(
   return json.content?.[0]?.text ?? '';
 }
 
+// Claude often wraps JSON in ```json fences despite instructions; strip them so
+// downstream JSON.parse succeeds. Groq's json_object mode returns clean JSON, so
+// this is a harmless no-op there.
+function stripJsonFences(text: string): string {
+  const t = text.trim();
+  const fenced = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced ? fenced[1].trim() : t;
+}
+
+// Claude has no strict JSON mode; when jsonMode is set, inject a JSON-only
+// instruction into (or prepend) the system message.
+function augmentForJson(messages: ChatMsg[]): ChatMsg[] {
+  const note = 'IMPORTANT: Respond with a single valid JSON object only, no prose, no markdown fences.';
+  return messages.some((m) => m.role === 'system')
+    ? messages.map((m) => (m.role === 'system' ? { ...m, content: `${m.content}\n\n${note}` } : m))
+    : ([{ role: 'system' as const, content: note }, ...messages] as ChatMsg[]);
+}
+
 export async function chatWithFallback(
   messages: ChatMsg[],
-  opts: { jsonMode?: boolean; maxTokens?: number } = {},
+  opts: {
+    jsonMode?: boolean;
+    maxTokens?: number;
+    model?: string;
+    temperature?: number;
+    // Prefer Claude first (e.g. meal generation, where coherence matters and a
+    // capable model was verified at 10/10). Groq stays as the cheap fallback.
+    preferClaude?: boolean;
+    claudeModel?: string;
+  } = {},
 ): Promise<string> {
-  try {
-    return await callGroq(messages, opts);
-  } catch (e) {
-    console.warn(
-      '[llm] Groq failed, falling back to Claude:',
-      e instanceof Error ? e.message : String(e),
+  const clean = (text: string): string => (opts.jsonMode ? stripJsonFences(text) : text);
+  const runClaude = async () =>
+    clean(
+      await callClaude(opts.jsonMode ? augmentForJson(messages) : messages, {
+        maxTokens: opts.maxTokens,
+        model: opts.claudeModel ?? opts.model,
+      }),
     );
-    if (opts.jsonMode) {
-      const augmented = messages.some((m) => m.role === 'system')
-        ? messages.map((m) =>
-            m.role === 'system'
-              ? {
-                  ...m,
-                  content:
-                    m.content + '\n\nIMPORTANT: Respond with valid JSON only, no prose.',
-                }
-              : m,
-          )
-        : ([
-            { role: 'system' as const, content: 'Respond with valid JSON only, no prose.' },
-            ...messages,
-          ] as ChatMsg[]);
-      return await callClaude(augmented, opts);
+
+  if (opts.preferClaude) {
+    try {
+      return await runClaude();
+    } catch (e) {
+      console.warn('[llm] Claude failed, falling back to Groq:', e instanceof Error ? e.message : String(e));
+      return clean(await callGroq(messages, opts));
     }
-    return await callClaude(messages, opts);
+  }
+
+  try {
+    return clean(await callGroq(messages, opts));
+  } catch (e) {
+    console.warn('[llm] Groq failed, falling back to Claude:', e instanceof Error ? e.message : String(e));
+    return await runClaude();
   }
 }

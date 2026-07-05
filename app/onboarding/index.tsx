@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Input } from '@/components/Input';
@@ -23,6 +23,8 @@ import {
   type Goal,
 } from '@/utils/nutrition';
 import { useProfile } from '@/hooks/useProfile';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/services/supabase';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -45,6 +47,7 @@ const ACTIVITIES: { v: ActivityLevel; icon: IoniconsName; label: string }[] = [
 export default function Onboarding() {
   const router = useRouter();
   const { upsertProfile } = useProfile();
+  const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [age, setAge] = useState(28);
@@ -56,11 +59,16 @@ export default function Onboarding() {
   const [activity, setActivity] = useState<ActivityLevel | null>(null);
   const [conditions, setConditions] = useState<string[]>([]);
   const [favs, setFavs] = useState('');
+  const [consented, setConsented] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   const next = () => {
     setErr(null);
+    if (step === 0 && !consented) {
+      setErr('Please agree to the Privacy Policy and Terms to continue');
+      return;
+    }
     if (step === 1 && !name.trim()) { setErr('Please enter your name'); return; }
     if (step === 2 && !gender) { setErr('Please choose'); return; }
     if (step === 4 && !goal) { setErr('Please choose a goal'); return; }
@@ -89,6 +97,28 @@ export default function Onboarding() {
         health_conditions: cleanedConditions,
         daily_calorie_target: target,
       });
+      // Seed long-term memory with the foods the user can't give up, so
+      // Ghazeeny knows them from the very first visit. Best-effort: never block
+      // onboarding completion on it.
+      const lovedFoods = favs
+        .split(/[,،\n]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 20);
+      if (user && lovedFoods.length > 0) {
+        try {
+          await supabase.from('user_memory').upsert(
+            {
+              user_id: user.id,
+              loved_foods: lovedFoods,
+              last_updated: new Date().toISOString(),
+            },
+            { onConflict: 'user_id' },
+          );
+        } catch {
+          // ignore — favourite foods are non-critical
+        }
+      }
       router.replace('/(tabs)');
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not save your profile');
@@ -106,7 +136,7 @@ export default function Onboarding() {
     <Screen edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         {/* Progress bar */}
         <View style={{ flexDirection: 'row', gap: 6, marginVertical: 16 }}>
@@ -162,6 +192,38 @@ export default function Onboarding() {
               <Text style={{ fontSize: 16, color: Colors.inkSecondary, textAlign: 'center' }}>
                 Your personal Egyptian nutritionist
               </Text>
+
+              <Pressable
+                onPress={() => setConsented((c) => !c)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: consented }}
+                accessibilityLabel="Agree to Privacy Policy and Terms"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  marginTop: Spacing.xl,
+                  paddingHorizontal: Spacing.md,
+                }}
+              >
+                <Ionicons
+                  name={consented ? 'checkbox' : 'square-outline'}
+                  size={24}
+                  color={consented ? Colors.primary : Colors.inkTertiary}
+                  style={{ marginTop: 1 }}
+                />
+                <Text style={{ flex: 1, fontSize: 13, color: Colors.inkSecondary, lineHeight: 19 }}>
+                  I agree to the{' '}
+                  <Link href="/legal/privacy" style={{ color: Colors.primary, fontWeight: '600' }}>
+                    Privacy Policy
+                  </Link>{' '}
+                  and{' '}
+                  <Link href="/legal/terms" style={{ color: Colors.primary, fontWeight: '600' }}>
+                    Terms
+                  </Link>
+                  , and consent to Ghazeeny using my health information to personalize my plan.
+                </Text>
+              </Pressable>
             </View>
           )}
 
