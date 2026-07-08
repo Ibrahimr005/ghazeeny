@@ -104,12 +104,15 @@ export default function RootLayout() {
                 contentStyle: { backgroundColor: Colors.background },
               }}
             >
+              {/* Names must match file-based routes: onboarding/ and legal/ have
+                  no _layout, so their children register individually. */}
               <Stack.Screen name="(auth)" />
-              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="onboarding/index" />
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="workout" />
               <Stack.Screen name="reset-password" />
-              <Stack.Screen name="legal" />
+              <Stack.Screen name="legal/privacy" />
+              <Stack.Screen name="legal/terms" />
             </Stack>
           </AuthGate>
         </SafeAreaProvider>
